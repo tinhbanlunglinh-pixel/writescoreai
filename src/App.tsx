@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import html2canvas from 'html2canvas';
 import { 
@@ -22,6 +22,9 @@ import {
   Languages,
   GitMerge,
   SpellCheck,
+  Settings,
+  Key,
+  ExternalLink,
   Image as ImageIcon
 } from 'lucide-react';
 import { gradeEssay, GradingResult, EssayError } from './services/geminiService.ts';
@@ -143,7 +146,26 @@ export default function App() {
   const [result, setResult] = useState<GradingResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [essay, setEssay] = useState('');
+  const [apiKey, setApiKey] = useState(() => localStorage.getItem('GEMINI_API_KEY') || '');
+  const [showKeyModal, setShowKeyModal] = useState(false);
+  const [tempKey, setTempKey] = useState('');
+  
   const resultRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!apiKey) {
+      setShowKeyModal(true);
+    }
+  }, []);
+
+  const handleSaveKey = (key: string) => {
+    const trimmed = key.trim();
+    if (trimmed) {
+      localStorage.setItem('GEMINI_API_KEY', trimmed);
+      setApiKey(trimmed);
+      setShowKeyModal(false);
+    }
+  };
   const [studentInfo, setStudentInfo] = useState<StudentInfo>({
     center: 'ENGLISH MRS. DUNG',
     teacher: 'Mrs. Dung',
@@ -155,6 +177,10 @@ export default function App() {
   });
 
   const handleGrade = async () => {
+    if (!apiKey) {
+      setShowKeyModal(true);
+      return;
+    }
     if (!essay.trim()) {
       setError("Vui lòng nhập bài viết của học sinh.");
       return;
@@ -162,7 +188,7 @@ export default function App() {
     setError(null);
     setLoading(true);
     try {
-      const res = await gradeEssay(essay, studentInfo.level, studentInfo.topic);
+      const res = await gradeEssay(essay, studentInfo.level, apiKey, studentInfo.topic);
       setResult(res);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err: any) {
@@ -246,32 +272,128 @@ export default function App() {
           <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-400 opacity-10 rounded-full -mr-20 -mt-20" />
           <div className="absolute bottom-0 left-0 w-48 h-48 bg-brand-gold opacity-10 rounded-full -ml-16 -mb-16" />
           
-          <div className="relative z-10 flex flex-col md:flex-row items-center gap-6">
-            <div className="w-28 h-28 bg-[#0d2a1c] rounded-full border-4 border-brand-gold p-0 shadow-2xl flex items-center justify-center overflow-hidden shrink-0 ring-4 ring-white/10">
-               <img src="https://i.postimg.cc/SR9H8vjC/317271424149767020.jpg" alt="Logo English Mrs. Dung" className="w-full h-full object-cover scale-[1.5]" crossOrigin="anonymous" onError={(e) => {
-                 e.currentTarget.src = "https://ui-avatars.com/api/?name=English+Mrs+Dung&background=0a5c36&color=fbbf24";
-               }}/>
-            </div>
-            <div className="flex-1 text-center md:text-left">
-              <div className="flex flex-col md:flex-row md:items-end justify-center md:justify-between gap-4 mb-3">
-                <div className="w-full">
+          <div className="relative z-10">
+            <div className="flex justify-between items-start mb-6">
+              <div className="flex flex-col md:flex-row items-center gap-6">
+                <div className="w-20 h-20 md:w-28 md:h-28 bg-[#0d2a1c] rounded-full border-4 border-brand-gold p-0 shadow-2xl flex items-center justify-center overflow-hidden shrink-0 ring-4 ring-white/10">
+                   <img src="https://i.postimg.cc/SR9H8vjC/317271424149767020.jpg" alt="Logo English Mrs. Dung" className="w-full h-full object-cover scale-[1.5]" crossOrigin="anonymous" onError={(e) => {
+                     e.currentTarget.src = "https://ui-avatars.com/api/?name=English+Mrs+Dung&background=0a5c36&color=fbbf24";
+                   }}/>
+                </div>
+                <div className="text-center md:text-left">
                   <div className="flex items-center justify-center md:justify-start gap-2 mb-2 group">
                      <div className="p-1.5 bg-brand-gold rounded-lg shadow-xl shadow-brand-gold/30">
                         <PenTool size={16} className="text-brand-green" />
                      </div>
-                     <span className="text-xs font-black text-brand-gold uppercase tracking-[0.4em] whitespace-nowrap drop-shadow-md">WriteScore AI System</span>
+                     <span className="text-[10px] font-black text-brand-gold uppercase tracking-[0.3em] whitespace-nowrap drop-shadow-md">WriteScore AI System</span>
                   </div>
-                  <h1 className="text-3xl sm:text-5xl md:text-6xl font-serif font-black text-white tracking-tighter drop-shadow-2xl">
+                  <h1 className="text-2xl md:text-4xl font-serif font-black text-white tracking-tight drop-shadow-2xl whitespace-nowrap">
                     English Mrs. Dung
                   </h1>
                 </div>
               </div>
-              <p className="text-white font-serif text-lg md:text-xl font-black drop-shadow-sm">
-                "English with Heart. Success with Mrs. Dung"
-              </p>
+              
+              <button 
+                onClick={() => {
+                  setTempKey(apiKey);
+                  setShowKeyModal(true);
+                }}
+                className={`p-3 rounded-xl transition-all flex flex-col items-center gap-1 group shadow-lg border-2 ${!apiKey ? 'bg-red-500/20 border-red-500/50 hover:bg-red-500/30 animate-pulse' : 'bg-white/10 border-white/20 hover:bg-white/20'}`}
+              >
+                <div className="flex items-center gap-2">
+                  <Settings size={20} className={`text-white group-hover:rotate-90 transition-transform duration-500 ${!apiKey ? 'animate-spin' : ''}`} style={{ animationDuration: '3s' }} />
+                  <span className="text-[10px] font-black uppercase tracking-widest hidden sm:block text-white">Settings (API Key)</span>
+                </div>
+                {!apiKey ? (
+                  <span className="text-[8px] font-black text-red-400 whitespace-nowrap">Lấy API key để sử dụng app</span>
+                ) : (
+                  <span className="text-[8px] font-bold text-emerald-400 whitespace-nowrap">API Key đã sẵn sàng</span>
+                )}
+              </button>
             </div>
+            
+            <p className="text-white font-serif text-base md:text-lg font-black drop-shadow-sm opacity-90">
+              "English with Heart. Success with Mrs. Dung"
+            </p>
           </div>
         </header>
+
+        {/* API Key Modal */}
+        <AnimatePresence>
+          {showKeyModal && (
+            <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6">
+              <motion.div 
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => apiKey && setShowKeyModal(false)}
+                className="absolute inset-0 bg-slate-900/80 backdrop-blur-sm"
+              />
+              <motion.div 
+                initial={{ opacity: 0, scale: 0.9, y: 20 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.9, y: 20 }}
+                className="relative w-full max-w-md bg-white rounded-3xl p-8 shadow-2xl border border-slate-200"
+              >
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="p-3 bg-brand-green rounded-2xl text-white">
+                    <Key size={24} />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-serif font-black text-slate-900">Cấu hình Gemini API Key</h2>
+                    <p className="text-sm text-slate-500 font-medium tracking-tight whitespace-nowrap">Để bảo mật, API key được lưu trên trình duyệt của bạn.</p>
+                  </div>
+                </div>
+
+                <div className="space-y-6">
+                  <div className="space-y-2">
+                    <label className="text-xs font-black text-slate-700 uppercase tracking-widest">Nhập API Key của bạn</label>
+                    <input 
+                      type="password"
+                      placeholder="AIzaSy..."
+                      className="w-full h-14 px-5 rounded-2xl border-2 border-slate-200 focus:border-brand-green outline-none text-base font-bold text-slate-900 shadow-sm"
+                      value={tempKey}
+                      onChange={(e) => setTempKey(e.target.value)}
+                    />
+                  </div>
+
+                  <a 
+                    href="https://aistudio.google.com/api-keys" 
+                    target="_blank" 
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center gap-2 py-3 px-4 bg-slate-50 hover:bg-slate-100 rounded-2xl text-xs font-bold text-slate-600 transition-colors border border-slate-100 group"
+                  >
+                    <ExternalLink size={14} className="group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+                    Chưa có Key? Lấy API Key tại Google AI Studio
+                  </a>
+
+                  <div className="flex flex-col gap-3">
+                    <button 
+                      onClick={() => handleSaveKey(tempKey)}
+                      className="w-full h-14 bg-brand-green text-white font-black rounded-2xl shadow-xl shadow-brand-green/20 hover:scale-[1.02] active:scale-[0.98] transition-all"
+                    >
+                      Lưu và tiếp tục
+                    </button>
+                    {apiKey && (
+                      <button 
+                        onClick={() => setShowKeyModal(false)}
+                        className="w-full py-2 text-slate-400 font-bold text-xs hover:text-slate-600 transition-colors"
+                      >
+                        Đóng lại
+                      </button>
+                    )}
+                  </div>
+                  
+                  <div className="p-4 bg-red-50 border border-red-100 rounded-2xl">
+                    <p className="text-[10px] leading-relaxed text-red-800 font-medium">
+                      * Lưu ý: Hãy giữ bí mật API key của bạn. WriteScore không lưu trữ key này trên máy chủ của chúng tôi.
+                    </p>
+                  </div>
+                </div>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>
 
         <AnimatePresence mode="wait">
           {!result ? (
@@ -614,68 +736,68 @@ export default function App() {
           )}
         </AnimatePresence>
 
-        <footer className="mt-16 bg-brand-green rounded-3xl p-10 text-white shadow-2xl relative overflow-hidden print:hidden border-t-8 border-brand-gold">
+        <footer className="mt-16 bg-brand-green rounded-3xl p-6 md:p-8 text-white shadow-2xl relative overflow-hidden print:hidden border-t-8 border-brand-gold">
           <div className="absolute top-0 right-0 w-64 h-64 bg-brand-gold opacity-5 rounded-full -mr-32 -mt-32" />
           
-          <div className="relative z-10 grid grid-cols-1 md:grid-cols-3 gap-10">
+          <div className="relative z-10 grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-10">
             {/* Brand */}
-            <div>
-              <div className="w-24 h-24 bg-[#0d2a1c] rounded-full p-0 mb-6 flex items-center justify-center overflow-hidden border-4 border-brand-gold shadow-2xl ring-4 ring-white/5">
+            <div className="text-center md:text-left">
+              <div className="w-16 h-16 md:w-20 md:h-20 bg-[#0d2a1c] rounded-full p-0 mb-4 mx-auto md:mx-0 flex items-center justify-center overflow-hidden border-2 border-brand-gold shadow-2xl ring-4 ring-white/5">
                  <img src="https://i.postimg.cc/SR9H8vjC/317271424149767020.jpg" alt="Logo Footer" className="w-full h-full object-cover scale-[1.5]" crossOrigin="anonymous" />
               </div>
-              <h2 className="text-xl font-serif font-black text-brand-gold mb-2 uppercase tracking-wide drop-shadow-md">English Mrs. Dung</h2>
-              <p className="text-sm text-white font-black mb-4 drop-shadow-sm italic">"English with Heart. Success with Mrs. Dung"</p>
+              <h2 className="text-lg font-serif font-black text-brand-gold mb-1 uppercase tracking-wide drop-shadow-md whitespace-nowrap">English Mrs. Dung</h2>
+              <p className="text-xs text-white font-black mb-2 slide-in-from-left opacity-90 drop-shadow-sm italic">"English with Heart. Success with Mrs. Dung"</p>
             </div>
 
             {/* Contact */}
             <div className="md:col-span-2">
-              <h3 className="text-sm font-black text-brand-gold uppercase tracking-[0.2em] mb-6 border-b-2 border-white/10 pb-3">Liên hệ với chúng tôi</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                <div className="flex items-start gap-4">
-                  <div className="p-3 bg-white/10 rounded-xl text-brand-gold mt-1 shadow-lg">
-                    <Activity size={18} />
+              <h3 className="text-xs font-black text-brand-gold uppercase tracking-[0.2em] mb-4 border-b-2 border-white/10 pb-2">Liên hệ với chúng tôi</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-6 text-left">
+                <div className="flex items-start gap-3">
+                  <div className="p-2 bg-white/10 rounded-lg text-brand-gold mt-1 shadow-md">
+                    <Activity size={14} />
                   </div>
                   <div>
-                    <div className="text-[11px] text-white/50 uppercase font-black tracking-widest mb-1">Địa chỉ</div>
-                    <p className="text-base text-white font-bold">Ngõ 717 Mạc Đăng Doanh, Hải Phòng.</p>
+                    <div className="text-[9px] text-white/50 uppercase font-black tracking-widest mb-0.5">Địa chỉ</div>
+                    <p className="text-sm text-white font-bold leading-tight">Ngõ 717 Mạc Đăng Doanh, Hải Phòng.</p>
                   </div>
                 </div>
                 
-                <div className="flex items-start gap-4">
-                  <div className="p-3 bg-white/10 rounded-xl text-brand-gold mt-1 shadow-lg">
-                    <User size={18} />
+                <div className="flex items-start gap-3">
+                  <div className="p-2 bg-white/10 rounded-lg text-brand-gold mt-1 shadow-md">
+                    <User size={14} />
                   </div>
                   <div>
-                    <div className="text-[11px] text-white/50 uppercase font-black tracking-widest mb-1">Hotline</div>
-                    <p className="text-base text-white font-bold">Mrs.Dung: 0364409436</p>
+                    <div className="text-[9px] text-white/50 uppercase font-black tracking-widest mb-0.5">Hotline</div>
+                    <p className="text-sm text-white font-bold">Mrs.Dung: 0364409436</p>
                   </div>
                 </div>
 
-                <div className="flex items-start gap-4 overflow-hidden">
-                  <div className="p-3 bg-white/10 rounded-xl text-brand-gold mt-1 shadow-lg shrink-0">
-                    <FileText size={18} />
+                <div className="flex items-start gap-3 overflow-hidden">
+                  <div className="p-2 bg-white/10 rounded-lg text-brand-gold mt-1 shadow-md shrink-0">
+                    <FileText size={14} />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-[11px] text-white/50 uppercase font-black tracking-widest mb-1">Email</div>
-                    <p className="text-base text-white font-bold break-words">nguyendungvn8@gmail.com</p>
+                    <div className="text-[9px] text-white/50 uppercase font-black tracking-widest mb-0.5">Email</div>
+                    <p className="text-sm text-white font-bold break-words leading-tight">nguyendungvn8@gmail.com</p>
                   </div>
                 </div>
 
-                <div className="flex items-start gap-4">
-                  <div className="p-3 bg-white/10 rounded-xl text-brand-gold mt-1 shadow-lg">
-                    <Send size={18} />
+                <div className="flex items-start gap-3">
+                  <div className="p-2 bg-white/10 rounded-lg text-brand-gold mt-1 shadow-md">
+                    <Send size={14} />
                   </div>
                   <div>
-                    <div className="text-[11px] text-white/50 uppercase font-black tracking-widest mb-1">Fanpage</div>
-                    <a href="#" className="text-base text-white font-bold hover:text-brand-gold underline decoration-brand-gold/50 underline-offset-8">Fanpage Facebook</a>
+                    <div className="text-[9px] text-white/50 uppercase font-black tracking-widest mb-0.5">Fanpage</div>
+                    <a href="https://www.facebook.com/EngMrsDung" target="_blank" rel="noopener noreferrer" className="text-sm text-white font-bold hover:text-brand-gold underline decoration-brand-gold/50 underline-offset-4">Fanpage Facebook</a>
                   </div>
                 </div>
               </div>
             </div>
           </div>
           
-          <div className="mt-12 pt-8 border-t border-white/10 text-center">
-             <p className="text-[10px] text-white/30 uppercase tracking-[0.3em] font-medium">
+          <div className="mt-8 pt-4 border-t border-white/10 text-center">
+             <p className="text-[9px] text-white/30 uppercase tracking-[0.3em] font-medium">
                © {new Date().getFullYear()} English Mrs. Dung · Cambridge Standard Proficiency
              </p>
           </div>

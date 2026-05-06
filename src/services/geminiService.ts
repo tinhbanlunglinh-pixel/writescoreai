@@ -1,13 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
 
-const getAI = () => {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    throw new Error("Missing GEMINI_API_KEY");
-  }
-  return new GoogleGenAI({ apiKey });
-};
-
 export interface GradingCriteria {
   score: number;
   feedback: string;
@@ -39,9 +31,10 @@ export interface GradingResult {
 export async function gradeEssay(
   essay: string,
   targetLevel: string,
+  apiKey: string,
   topic?: string
 ): Promise<GradingResult> {
-  const ai = getAI();
+  const ai = new GoogleGenAI({ apiKey });
   
   const systemInstruction = `You are a certified English writing examiner using the Common European Framework of Reference (CEFR) and Cambridge English Qualifications (YLE).
 Grade the student essay on a scale of 10 using EXACTLY these 5 criteria (each scored out of 2.0):
@@ -92,22 +85,32 @@ Target CEFR Level: ${targetLevel}
 Student Essay:
 ${essay}`;
 
-  const response = await ai.models.generateContent({
-    model: "gemini-3-flash-preview",
-    contents: prompt,
-    config: {
-      systemInstruction,
-      responseMimeType: "application/json"
-    }
-  });
+  const models = [
+    "gemini-3-pro-preview",
+    "gemini-3-flash-preview",
+    "gemini-2.5-flash"
+  ];
 
-  const text = response.text || "";
-  
-  try {
-    const cleanJson = text.replace(/```json|```/g, "").trim();
-    return JSON.parse(cleanJson);
-  } catch (e) {
-    console.error("Failed to parse AI response:", text);
-    throw new Error("Không thể phân tích phản hồi từ AI. Vui lòng thử lại.");
+  let lastError = null;
+
+  for (const modelName of models) {
+    try {
+      const response = await ai.models.generateContent({
+        model: modelName,
+        contents: `${systemInstruction}\n\n${prompt}`,
+        config: {
+          responseMimeType: "application/json"
+        }
+      });
+
+      const text = response.text;
+      const cleanJson = text.replace(/```json|```/g, "").trim();
+      return JSON.parse(cleanJson);
+    } catch (err) {
+      console.warn(`Model ${modelName} failed, trying next...`, err);
+      lastError = err;
+    }
   }
+
+  throw lastError || new Error("Tất cả các model AI đều gặp lỗi. Vui lòng kiểm tra API key hoặc thử lại sau.");
 }
